@@ -1,166 +1,119 @@
-//Setting
-var snakeX = 2;
-var snakeY = 2;
-var height = 30;
-var width = 30;
-var interval = 100;
-var increment = 1;
+/* Draws the game on a canvas and wires up keyboard, touch and buttons. */
+(function () {
+  'use strict';
 
-//game variables
-var length = 0;
-var tailX = [snakeX];
-var tailY = [snakeY];
-var fX;
-var fY;
-var running = false;
-var gameOver = false;
-var direction = -1; // up = 0, down = -1. left = 1,right = 2
-var int;
-var score = 0;
+  const { createGame, turn, togglePause, tick, keyToAction } = window.SnakeLogic;
 
-/*
-entrypoint of game
-*/
-function run(){
-    init();
-    int =  setInterval(gameLoop,interval);
-}
+  const CELL = 20;
+  const TICK_MS = 100;
+  const canvas = document.getElementById('board');
+  const ctx = canvas.getContext('2d');
+  const scoreEl = document.getElementById('score');
+  const bestEl = document.getElementById('best');
+  const messageEl = document.getElementById('message');
 
-function init(){
-    createMap();
-    createSnake();
-    createFruit();
-}
+  let game;
+  let best = readBest();
 
-/**
- * Genarate the map for snake
- */
-function createMap(){
-    document.write("<table>");
-
-    for(var y = 0; y < height; y++){
-        document.write("<tr>");
-        for(var x = 0; x < width ;x++){
-            if(x == 0 || x == width-1 || y == 0 || y == height-1 ){
-                document.write("<td class='wall' id ='" + x + "-" + y + "' ></td>");
-            }else{
-                document.write("<td class='blank' id ='" + x + "-" + y + "' ></td>");
-            }
-        }
-        document.write("</tr>");
+  function readBest() {
+    try {
+      return Number(localStorage.getItem('snake.best')) || 0;
+    } catch {
+      return 0;
     }
+  }
 
-    document.write("</table>");
-}
-
-function createSnake(){
-    set(snakeX,snakeY,"snake");
-}
-function get(x,y){ 
-    return document.getElementById(x+"-"+y); 
-} 
-function set(x,y,value){
-   if(x != null && y != null) 
-        get(x,y).setAttribute("class", value); 
-}
-
-function rand(min,max){
-    return Math.floor(Math.random() * (max-min) + min);
-}
-
-function getType(x,y){
-    return get(x,y).getAttribute("class");
-}
-
-function createFruit(){
-    var found = false;
-    while(!found && (length < (width-2)*(height-2)+1)){
-            var fruitX = rand(1,width-1);
-            var fruitY = rand(1,height-1);
-            if(getType(fruitX,fruitY) == "blank")
-                found = true;
+  function saveBest() {
+    try {
+      localStorage.setItem('snake.best', String(best));
+    } catch {
+      /* storage may be blocked; the best score just won't persist */
     }
-    set(fruitX, fruitY, "fruit");
-    fX = fruitX;
-    fY = fruitY;
-}
+  }
 
-window.addEventListener("keypress", function key(){
-    // if key is w  set direction up
-    var key = event.keyCode;
-    if(direction != -1 && (key == 119 || key == 87))
-        direction = 0;
+  function restart() {
+    game = createGame();
+    canvas.width = game.width * CELL;
+    canvas.height = game.height * CELL;
+    draw();
+  }
 
-    // if key is s set direction down
-    else if(direction != 0 && (key == 115 || key == 83))
-        direction = -1
+  function fillCell(x, y, color) {
+    ctx.fillStyle = color;
+    ctx.fillRect(x * CELL, y * CELL, CELL, CELL);
+  }
 
-    // if direction is A set Direction left
-    else if(direction != 2 && (key == 97 || key == 65))
-        direction = 1;
-    // if direction is D set direction right
-    else if(direction != 1 && (key == 100 || key == 68))
-        direction = 2;
-    
-    if(!running)
-        running = true;
-    else if (key == 32)
-        running = false;
-});
-
-function gameLoop(){
-    if (running && !gameOver){
-        update();
+  function draw() {
+    ctx.fillStyle = '#000';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    for (let i = 0; i < game.width; i++) {
+      fillCell(i, 0, 'green');
+      fillCell(i, game.height - 1, 'green');
     }
-    else if(gameOver){
-        clearInterval(int);
+    for (let i = 0; i < game.height; i++) {
+      fillCell(0, i, 'green');
+      fillCell(game.width - 1, i, 'green');
     }
-}
+    if (game.fruit) fillCell(game.fruit.x, game.fruit.y, 'red');
+    game.snake.forEach((s) => fillCell(s.x, s.y, 'white'));
 
-function update(){
-    set(fX,fY,"fruit");
-    updateTail();
-    set(tailX[length],tailY[length],"blank");
-    if(direction == 0)
-        snakeY--;
-    else if(direction == -1)
-        snakeY++;
-    else if(direction == 1)
-        snakeX--;
-    else if(direction == 2)
-        snakeX++;
-    
-    set(snakeX,snakeY,"snake");
-    //if snake collide
-    for (var i = tailX.length-1; i>=0; i--){
-        if(snakeX == tailX[i] && snakeY == tailY[i]){
-            gameOver = true;
-            window.location.reload(true);
-            break;
-        }
+    if (game.score > best) {
+      best = game.score;
+      saveBest();
     }
+    scoreEl.textContent = `Score: ${game.score}`;
+    bestEl.textContent = `Best: ${best}`;
+    messageEl.textContent = {
+      ready: 'Press an arrow key or WASD to start',
+      paused: 'Paused (Space to continue)',
+      over: 'Game over! Press Enter or tap Restart',
+      won: 'You filled the board. You win!',
+      running: '',
+    }[game.status];
+  }
 
-    //if snake hit the wall
-    if(snakeX == 0 || snakeX == width-1 || snakeY == 0 || snakeY == height-1){
-        gameOver = true;
-        window.location.reload(true);
-    }
-    else if(snakeX == fX && snakeY == fY){
-       
-        createFruit();
-        length+=increment;
-         score+=1;
-        
-    }
-    document.getElementById("score").innerHTML = "Score: " + score;
-}
+  function act(action) {
+    if (!action) return;
+    if (action === 'restart') restart();
+    else if (action === 'pause') togglePause(game);
+    else turn(game, action);
+    draw();
+  }
 
-function updateTail(){
-    for (var i = length; i > 0;i--){
-        tailX[i] = tailX[i-1];
-        tailY[i] = tailY[i-1];
+  window.addEventListener('keydown', (event) => {
+    const action = keyToAction(event.key);
+    if (action) {
+      event.preventDefault();
+      act(action);
     }
-    tailX[0] = snakeX;
-    tailY[0] = snakeY;
-}
-run();
+  });
+
+  // On-screen buttons for touch devices.
+  document.querySelectorAll('[data-action]').forEach((button) => {
+    button.addEventListener('click', () => act(button.dataset.action));
+  });
+
+  // Swipe on the board to turn.
+  let touchStart = null;
+  canvas.addEventListener('touchstart', (e) => {
+    touchStart = e.touches[0];
+  }, { passive: true });
+  canvas.addEventListener('touchend', (e) => {
+    if (!touchStart) return;
+    const dx = e.changedTouches[0].clientX - touchStart.clientX;
+    const dy = e.changedTouches[0].clientY - touchStart.clientY;
+    if (Math.max(Math.abs(dx), Math.abs(dy)) > 20) {
+      act(Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'right' : 'left') : dy > 0 ? 'down' : 'up');
+    }
+    touchStart = null;
+  });
+
+  setInterval(() => {
+    if (game.status === 'running') {
+      tick(game);
+      draw();
+    }
+  }, TICK_MS);
+
+  restart();
+})();

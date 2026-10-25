@@ -1,31 +1,63 @@
-*{
-    padding: 0;
-    margin: 0;
+* {
+  box-sizing: border-box;
 }
 
-body{
-    background-color: black;
+body {
+  margin: 0;
+  background: #000;
+  color: #fff;
+  font: 16px monospace;
 }
 
-td{
-    width:20px;
-    height:20px;
+main {
+  max-width: 640px;
+  margin: 0 auto;
+  padding: 16px;
+  text-align: center;
 }
 
-.blank{
-    background-color:blank;
+header {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
 }
 
-.snake{
-    background-color:white;
+h1 {
+  font: normal 20px monospace;
+  margin: 0 0 8px;
 }
 
-.wall{
-    background-color: green;
+canvas {
+  width: 100%;
+  max-width: 600px;
+  aspect-ratio: 1;
+  image-rendering: pixelated;
+  touch-action: none;
 }
 
-
-.fruit{
-    background-color: red;
+#message {
+  min-height: 1.5em;
 }
 
+.controls button {
+  font: 18px monospace;
+  width: 56px;
+  height: 44px;
+  margin: 2px;
+  background: #222;
+  color: #fff;
+  border: 1px solid #444;
+  border-radius: 6px;
+}
+
+.controls .restart {
+  display: block;
+  width: auto;
+  margin: 12px auto 0;
+  padding: 0 16px;
+}
+
+.help {
+  color: #888;
+  font-size: 13px;
+}
